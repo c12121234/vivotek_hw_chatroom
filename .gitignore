@@ -1,0 +1,21 @@
+# CMake build directory
+build/
+
+# Compiled objects
+*.o
+*.obj
+*.exe
+*.out
+
+# CMake generated files
+CMakeCache.txt
+CMakeFiles/
+cmake_install.cmake
+Makefile
+
+# IDE / editor files
+.vs/
+.vscode/
+*.swp
+*.swo
+*~

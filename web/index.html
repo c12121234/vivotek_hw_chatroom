@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Chatroom</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #f0f2f5; color: #1a1a1a; height: 100vh; display: flex; justify-content: center; align-items: center; }
+
+/* Lobby */
+#lobby-view { background: #fff; padding: 40px; border-radius: 12px; box-shadow: 0 2px 12px rgba(0,0,0,0.1); width: 380px; }
+#lobby-view h1 { text-align: center; margin-bottom: 24px; font-size: 24px; color: #2c3e50; }
+#lobby-view label { display: block; font-size: 13px; font-weight: 600; color: #555; margin-bottom: 4px; margin-top: 16px; }
+#lobby-view input { width: 100%; padding: 10px 12px; border: 1px solid #ddd; border-radius: 6px; font-size: 14px; outline: none; }
+#lobby-view input:focus { border-color: #3498db; }
+.btn-group { display: flex; gap: 10px; margin-top: 24px; }
+.btn { flex: 1; padding: 10px; border: none; border-radius: 6px; font-size: 14px; font-weight: 600; cursor: pointer; transition: background 0.2s; }
+.btn-create { background: #3498db; color: #fff; }
+.btn-create:hover { background: #2980b9; }
+.btn-join { background: #2ecc71; color: #fff; }
+.btn-join:hover { background: #27ae60; }
+.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+#lobby-error { color: #e74c3c; font-size: 13px; margin-top: 12px; min-height: 18px; text-align: center; }
+
+/* Chatroom */
+#chatroom-view { display: none; flex-direction: column; width: 100%; height: 100vh; background: #fff; }
+.chat-header { background: #2c3e50; color: #fff; padding: 14px 20px; display: flex; justify-content: space-between; align-items: center; }
+.chat-header .room-info { font-size: 15px; }
+.chat-header .room-id { font-weight: 700; font-size: 18px; letter-spacing: 1px; }
+.chat-header .user-info { font-size: 13px; opacity: 0.8; }
+#messages { flex: 1; overflow-y: auto; padding: 16px 20px; display: flex; flex-direction: column; gap: 6px; background: #f7f8fa; }
+.msg { max-width: 75%; padding: 8px 14px; border-radius: 12px; font-size: 14px; line-height: 1.4; word-wrap: break-word; }
+.msg-other { align-self: flex-start; background: #e8e8e8; color: #1a1a1a; border-bottom-left-radius: 4px; }
+.msg-self { align-self: flex-end; background: #3498db; color: #fff; border-bottom-right-radius: 4px; }
+.msg-sender { font-size: 11px; font-weight: 600; margin-bottom: 2px; opacity: 0.7; }
+.msg-system { align-self: center; background: transparent; color: #888; font-size: 12px; font-style: italic; padding: 4px 0; }
+.chat-input { display: flex; padding: 12px 16px; border-top: 1px solid #e0e0e0; background: #fff; gap: 8px; }
+.chat-input input { flex: 1; padding: 10px 14px; border: 1px solid #ddd; border-radius: 20px; font-size: 14px; outline: none; }
+.chat-input input:focus { border-color: #3498db; }
+.chat-input button { padding: 10px 20px; background: #3498db; color: #fff; border: none; border-radius: 20px; font-size: 14px; font-weight: 600; cursor: pointer; }
+.chat-input button:hover { background: #2980b9; }
+.chat-input button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* Overlay */
+#disconnect-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 999; justify-content: center; align-items: center; }
+#disconnect-overlay .msg-box { background: #fff; padding: 30px 40px; border-radius: 12px; text-align: center; }
+#disconnect-overlay .msg-box h2 { color: #e74c3c; margin-bottom: 10px; }
+#disconnect-overlay .msg-box p { color: #555; }
+</style>
+</head>
+<body>
+
+<!-- Lobby View -->
+<div id="lobby-view">
+  <h1>Chatroom</h1>
+  <label for="username-input">Username</label>
+  <input type="text" id="username-input" placeholder="Enter username (1-16 chars)" maxlength="16">
+  <label for="room-input">Room ID (for joining)</label>
+  <input type="text" id="room-input" placeholder="6-digit Room ID" maxlength="6">
+  <div class="btn-group">
+    <button class="btn btn-create" id="btn-create">Create Room</button>
+    <button class="btn btn-join" id="btn-join">Join Room</button>
+  </div>
+  <div id="lobby-error"></div>
+</div>
+
+<!-- Chatroom View -->
+<div id="chatroom-view">
+  <div class="chat-header">
+    <div>
+      <div class="room-info">Room: <span class="room-id" id="display-room"></span></div>
+      <div class="user-info">Logged in as: <span id="display-user"></span></div>
+    </div>
+  </div>
+  <div id="messages"></div>
+  <div class="chat-input">
+    <input type="text" id="msg-input" placeholder="Type a message... (max 64 chars)" maxlength="64">
+    <button id="btn-send">Send</button>
+  </div>
+</div>
+
+<!-- Disconnect Overlay -->
+<div id="disconnect-overlay">
+  <div class="msg-box">
+    <h2>Connection Lost</h2>
+    <p>Please refresh the page to reconnect.</p>
+  </div>
+</div>
+
+<script>
+(function() {
+    "use strict";
+
+    /* --- State --- */
+    var username = "";
+    var roomId = "";
+    var ws = null;
+    var pingInterval = null;
+
+    /* --- DOM refs --- */
+    var lobbyView     = document.getElementById("lobby-view");
+    var chatroomView  = document.getElementById("chatroom-view");
+    var usernameInput = document.getElementById("username-input");
+    var roomInput     = document.getElementById("room-input");
+    var btnCreate     = document.getElementById("btn-create");
+    var btnJoin       = document.getElementById("btn-join");
+    var lobbyError    = document.getElementById("lobby-error");
+    var displayRoom   = document.getElementById("display-room");
+    var displayUser   = document.getElementById("display-user");
+    var messagesDiv   = document.getElementById("messages");
+    var msgInput      = document.getElementById("msg-input");
+    var btnSend       = document.getElementById("btn-send");
+    var disconnectOverlay = document.getElementById("disconnect-overlay");
+
+    /* --- WebSocket --- */
+    function connectWS() {
+        var proto = location.protocol === "https:" ? "wss:" : "ws:";
+        ws = new WebSocket(proto + "//" + location.host + "/ws");
+
+        ws.onopen = function() {
+            startPing();
+        };
+
+        ws.onmessage = function(ev) {
+            var msg;
+            try { msg = JSON.parse(ev.data); } catch(e) { return; }
+            handleMessage(msg);
+        };
+
+        ws.onclose = function() {
+            stopPing();
+            disconnectOverlay.style.display = "flex";
+            disableInputs();
+        };
+
+        ws.onerror = function() {};
+    }
+
+    function send(obj) {
+        if (ws && ws.readyState === WebSocket.OPEN) {
+            ws.send(JSON.stringify(obj));
+        }
+    }
+
+    /* --- Ping --- */
+    function startPing() {
+        stopPing();
+        pingInterval = setInterval(function() {
+            send({ type: "keep_alive", room: "", user: "", value: "ping" });
+        }, 30000);
+    }
+    function stopPing() {
+        if (pingInterval) { clearInterval(pingInterval); pingInterval = null; }
+    }
+
+    /* --- Message Handler --- */
+    function handleMessage(msg) {
+        var t = msg.type;
+        var v = msg.value;
+
+        if (t === "room_create") {
+            if (v === "create_ok") {
+                roomId = msg.room;
+                enterChatroom();
+            } else if (v === "create_fail_invalid_name") {
+                showLobbyError("Invalid username (1-16 characters required)");
+                enableLobby();
+            } else {
+                showLobbyError("Failed to create room");
+                enableLobby();
+            }
+        } else if (t === "room_join") {
+            if (v === "join_ok") {
+                if (msg.user === username) {
+                    roomId = msg.room;
+                    enterChatroom();
+                } else {
+                    addSystemMsg(msg.user + " joined the room");
+                }
+            } else if (v === "join_fail") {
+                showLobbyError("Room not found");
+                enableLobby();
+            } else if (v === "join_fail_invalid_name") {
+                showLobbyError("Invalid username (1-16 characters required)");
+                enableLobby();
+            } else if (v === "join_fail_reuse_name") {
+                showLobbyError("Username already taken in this room");
+                enableLobby();
+            }
+        } else if (t === "room_leave") {
+            var reason = v === "timeout_leave" ? " (timed out)" : "";
+            addSystemMsg(msg.user + " left the room" + reason);
+        } else if (t === "msg") {
+            addChatMsg(msg.user, msg.value);
+        } else if (t === "keep_alive") {
+            /* pong received, nothing to do */
+        } else if (t === "error") {
+            if (chatroomView.style.display !== "none") {
+                addSystemMsg("Server error: " + v);
+            } else {
+                showLobbyError("Server error: " + v);
+            }
+        }
+    }
+
+    /* --- UI Helpers --- */
+    function showLobbyError(text) {
+        lobbyError.textContent = text;
+    }
+
+    function enterChatroom() {
+        lobbyView.style.display = "none";
+        chatroomView.style.display = "flex";
+        displayRoom.textContent = roomId;
+        displayUser.textContent = username;
+        msgInput.focus();
+    }
+
+    function addSystemMsg(text) {
+        var div = document.createElement("div");
+        div.className = "msg msg-system";
+        div.textContent = text;
+        messagesDiv.appendChild(div);
+        messagesDiv.scrollTop = messagesDiv.scrollHeight;
+    }
+
+    function addChatMsg(sender, text) {
+        var wrapper = document.createElement("div");
+        var isSelf = (sender === username);
+        wrapper.className = "msg " + (isSelf ? "msg-self" : "msg-other");
+
+        if (!isSelf) {
+            var senderDiv = document.createElement("div");
+            senderDiv.className = "msg-sender";
+            senderDiv.textContent = sender;
+            wrapper.appendChild(senderDiv);
+        }
+
+        var textDiv = document.createElement("div");
+        textDiv.textContent = text;
+        wrapper.appendChild(textDiv);
+
+        messagesDiv.appendChild(wrapper);
+        messagesDiv.scrollTop = messagesDiv.scrollHeight;
+    }
+
+    function disableInputs() {
+        btnSend.disabled = true;
+        msgInput.disabled = true;
+        btnCreate.disabled = true;
+        btnJoin.disabled = true;
+    }
+
+    function enableLobby() {
+        btnCreate.disabled = false;
+        btnJoin.disabled = false;
+    }
+
+    function disableLobby() {
+        btnCreate.disabled = true;
+        btnJoin.disabled = true;
+    }
+
+    /* --- Validation --- */
+    function validateUsername() {
+        var u = usernameInput.value.trim();
+        if (u.length === 0) {
+            showLobbyError("Please enter a username");
+            return null;
+        }
+        if (u.length > 16) {
+            showLobbyError("Username must be 1-16 characters");
+            return null;
+        }
+        return u;
+    }
+
+    /* --- Event Listeners --- */
+    btnCreate.addEventListener("click", function() {
+        var u = validateUsername();
+        if (!u) return;
+        username = u;
+        showLobbyError("");
+        disableLobby();
+        send({ type: "room_create", room: "", user: username, value: "create_req" });
+    });
+
+    btnJoin.addEventListener("click", function() {
+        var u = validateUsername();
+        if (!u) return;
+        var r = roomInput.value.trim();
+        if (r.length === 0) {
+            showLobbyError("Please enter a Room ID");
+            return;
+        }
+        username = u;
+        showLobbyError("");
+        disableLobby();
+        send({ type: "room_join", room: r, user: username, value: "join_req" });
+    });
+
+    btnSend.addEventListener("click", function() {
+        var text = msgInput.value;
+        if (text.length === 0 || text.length > 64) return;
+        send({ type: "msg", room: roomId, user: username, value: text });
+        msgInput.value = "";
+        msgInput.focus();
+    });
+
+    msgInput.addEventListener("keydown", function(e) {
+        if (e.key === "Enter") {
+            btnSend.click();
+        }
+    });
+
+    /* Allow Enter in lobby inputs */
+    usernameInput.addEventListener("keydown", function(e) {
+        if (e.key === "Enter") {
+            if (roomInput.value.trim().length > 0) {
+                btnJoin.click();
+            } else {
+                btnCreate.click();
+            }
+        }
+    });
+
+    roomInput.addEventListener("keydown", function(e) {
+        if (e.key === "Enter") { btnJoin.click(); }
+    });
+
+    /* --- Init --- */
+    connectWS();
+})();
+</script>
+</body>
+</html>
