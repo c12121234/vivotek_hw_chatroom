@@ -13,6 +13,7 @@ WebSocket multi-user chatroom built with C (Mongoose + cJSON) backend and vanill
 
 ```bash
 cmake -B build -DCMAKE_BUILD_TYPE=Debug
+# MinGW 使用者需指定 generator: cmake -B build -G "MinGW Makefiles" -DCMAKE_BUILD_TYPE=Debug
 cmake --build build
 cd build && ctest --output-on-failure   # 29 tests
 cd ..
