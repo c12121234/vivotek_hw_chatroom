@@ -37,7 +37,7 @@
 | username 長度 | 1 ~ 16 字元 | 空字串或超過 16 字元視為無效 |
 | 訊息文字長度 | 1 ~ 64 字元 | `type: msg` 時 `value` 的長度限制 |
 | Room ID 格式 | 6 位數字 | 取 timestamp 最後六位，由 Server 產生（buffer 大小 8 bytes，含 `\0` + 對齊） |
-| JSON 最大大小 | 64 KB | Mongoose `max_recv_size` 限制 |
+| JSON 最大大小 | 64 KB | Mongoose `MG_MAX_RECV_SIZE` 編譯期限制 |
 
 ## 4. 訊息類型總覽
 
@@ -182,7 +182,7 @@
 ```
 
 > Client 定期發送（建議每 30 秒），Server 收到立即回 pong。
-> Server 若超過一定時間未收到某連線的 ping，觸發 `timeout_leave` 並關閉連線。
+> Server 若超過 60 秒未收到某連線的 ping，觸發 `timeout_leave` 並關閉連線（2 倍間隔，可容許掉一次 keep_alive）。
 > room / user 不需填寫，Server 透過 WebSocket 連線本身辨識身份。
 
 ---

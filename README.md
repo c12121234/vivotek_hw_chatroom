@@ -16,7 +16,7 @@ cmake -B build -DCMAKE_BUILD_TYPE=Debug
 cmake --build build
 cd build && ctest --output-on-failure   # 29 tests
 cd ..
-./build/chatroom_server                 # http://localhost:8080
+./build/chatroom_server                 # http://localhost:8080 (須從專案根目錄啟動，server 以 web/ 為靜態檔根目錄)
 ```
 
 ## Project Structure

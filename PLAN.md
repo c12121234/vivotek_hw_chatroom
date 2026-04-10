@@ -250,7 +250,7 @@ add_subdirectory(tests)   # tests 內 link chatroom_lib + GTest::gtest_main
 | 1 | `cJSON_Parse` 回傳 NULL 時立即 return error，**不可** 對 NULL 物件操作 | 非 JSON 輸入造成 NULL deref |
 | 2 | 每次 `cJSON_GetObjectItem` 後必須以 `cJSON_IsString` / `cJSON_IsNumber` 驗證型別，再存取 `valuestring` / `valueint` | 缺欄位 / 錯型別造成 NULL deref |
 | 3 | 一律使用 `snprintf`，**禁用** `strcpy` / `strcat` / `sprintf` / `gets` | Buffer overflow |
-| 4 | 在 `main.c` 設定 Mongoose `mgr.max_recv_size = 64 * 1024;`（或更小） | 超大 frame 造成 OOM |
+| 4 | CMake 設定 Mongoose `MG_MAX_RECV_SIZE=65536`（64KB） | 超大 frame 造成 OOM |
 | 5 | **永遠不要** 把使用者輸入當 format string：必寫 `printf("%s", user_input)` | Format string injection |
 | 6 | Debug build 啟用 AddressSanitizer（CMake 中設定）並讓 `ctest` 自動偵測 | Memory leak / overflow / use-after-free |
 | 7 | cJSON 物件 parse 後必須對應呼叫 `cJSON_Delete`，所有錯誤路徑亦同 | Memory leak |
@@ -418,7 +418,7 @@ flowchart LR
 | C 字串記憶體所有權不清（誰負責 free）| 中 | API 設計時明訂回傳指標的所有權（內部 buffer vs 呼叫者 free）|
 | Mongoose / cJSON header 在 C++ 環境下編譯警告或錯誤 | 低 | 兩者皆為主流 lib，已驗證可在 C++ TU 中 include；必要時包 `extern "C"` |
 | 未檢查 cJSON 欄位類型造成 NULL deref，使 server 被一條畸形訊息打掛 | 高 | 5.6 Defensive Coding 規範第 1、2 條；UT6 自動驗證 |
-| Mongoose 未限制 frame 大小，攻擊者送超大訊息造成 OOM | 中 | 5.6 第 4 條：`mgr.max_recv_size = 64KB` |
+| Mongoose 未限制 frame 大小，攻擊者送超大訊息造成 OOM | 中 | 5.6 第 4 條：CMake 設定 `MG_MAX_RECV_SIZE=65536` |
 | 前端用 `innerHTML` 渲染訊息造成 XSS | 中 | 6.3 明訂：訊息渲染一律 `textContent`，code review 搜尋 `innerHTML` |
 | Format string injection（誤把 user 輸入當 printf format） | 中 | 5.6 第 5 條 + 編譯時開 `-Wformat-security` |
 

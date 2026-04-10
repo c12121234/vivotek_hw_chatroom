@@ -16,6 +16,7 @@ set(gtest_force_shared_crt ON CACHE BOOL "" FORCE)
 # Third-party single-file libs
 add_library(mongoose third_party/mongoose.c)
 target_include_directories(mongoose PUBLIC third_party)
+target_compile_definitions(mongoose PRIVATE MG_MAX_RECV_SIZE=65536)
 if(WIN32)
     target_link_libraries(mongoose PRIVATE ws2_32)
 endif()
