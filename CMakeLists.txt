@@ -22,6 +22,7 @@ endif()
 
 add_library(cjson third_party/cJSON.c)
 target_include_directories(cjson PUBLIC third_party)
+target_compile_definitions(cjson PRIVATE CJSON_NESTING_LIMIT=4)
 
 # Core logic library (C)
 add_library(chatroom_lib

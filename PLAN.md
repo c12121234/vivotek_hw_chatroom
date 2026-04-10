@@ -254,7 +254,7 @@ add_subdirectory(tests)   # tests 內 link chatroom_lib + GTest::gtest_main
 | 5 | **永遠不要** 把使用者輸入當 format string：必寫 `printf("%s", user_input)` | Format string injection |
 | 6 | Debug build 啟用 AddressSanitizer（CMake 中設定）並讓 `ctest` 自動偵測 | Memory leak / overflow / use-after-free |
 | 7 | cJSON 物件 parse 後必須對應呼叫 `cJSON_Delete`，所有錯誤路徑亦同 | Memory leak |
-| 8 | 可選：`#define CJSON_NESTING_LIMIT 32` 限制 JSON 巢狀深度 | 深層巢狀造成 stack overflow |
+| 8 | CMake 設定 `CJSON_NESTING_LIMIT=4` 限制 JSON 巢狀深度 | 深層巢狀造成 stack overflow |
 
 > 💡 編譯時建議啟用 `-Wformat-security -Wall -Wextra`（GCC/Clang）或 `/W4`（MSVC），讓 compiler 在 build 階段就抓出大部分違規。
 

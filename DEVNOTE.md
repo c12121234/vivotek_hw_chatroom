@@ -108,8 +108,9 @@ cJSON_Delete(resp);      // 釋放 cJSON tree
 ### 1.5 巢狀深度限制
 
 ```c
-// 在 include cJSON.h 之前定義，可限制巢狀深度（預設 1000）
-#define CJSON_NESTING_LIMIT 32
+// 透過 CMakeLists.txt 的 target_compile_definitions 設定，限制巢狀深度為 4（預設 1000）
+// 本專案 JSON 格式為單層 object，4 層已足夠
+target_compile_definitions(cjson PRIVATE CJSON_NESTING_LIMIT=4)
 ```
 
 ---
